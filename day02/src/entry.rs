@@ -1,29 +1,39 @@
 use std::{
-    arch::x86_64::{_mm256_cmpeq_epi8, _mm256_loadu_si256, _mm256_movemask_epi8, _mm256_set1_epi8},
+    arch::x86_64::{
+        __m256i, _mm256_cmpeq_epi8, _mm256_loadu_si256, _mm256_movemask_epi8, _mm256_set1_epi8,
+    },
     ops::Sub,
 };
 
-unsafe fn count_entries(program: &[u8], waypoint: u8) -> i32 {
-    unsafe {
-        let target = _mm256_set1_epi8(waypoint as i8);
-        let mut count = 0;
-        let mut chunks = program.chunks_exact(32);
+const COLORS: [u8; 6] = [b'r', b'o', b'y', b'g', b'b', b'v'];
 
-        for chunk in &mut chunks {
-            let data = _mm256_loadu_si256(chunk.as_ptr().cast());
+/// Counts each color in whole 32-byte chunks of `program` (any tail is ignored).
+///
+/// # Safety
+/// The CPU must support AVX2.
+#[target_feature(enable = "avx2")]
+unsafe fn count_chunks_avx2(program: &[u8]) -> [i32; 6] {
+    let targets: [__m256i; 6] = COLORS.map(|c| _mm256_set1_epi8(c as i8));
+    let mut counts = [0; 6];
 
-            let matches = _mm256_cmpeq_epi8(data, target);
-            let mask = _mm256_movemask_epi8(matches) as u32;
+    for chunk in program.chunks_exact(32) {
+        // SAFETY: `chunk` is exactly 32 bytes; the load is unaligned.
+        let data = unsafe { _mm256_loadu_si256(chunk.as_ptr().cast()) };
 
-            count += mask.count_ones() as i32;
+        for (target, count) in targets.into_iter().zip(counts.iter_mut()) {
+            let mask = _mm256_movemask_epi8(_mm256_cmpeq_epi8(data, target)) as u32;
+            *count += mask.count_ones() as i32;
         }
+    }
 
-        count
-            + chunks
-                .remainder()
-                .iter()
-                .filter(|&&b| b == waypoint)
-                .count() as i32
+    counts
+}
+
+fn count_scalar(program: &[u8], counts: &mut [i32; 6]) {
+    for b in program {
+        if let Some(idx) = COLORS.iter().position(|c| c == b) {
+            counts[idx] += 1;
+        }
     }
 }
 
@@ -78,9 +88,8 @@ impl Entries {
             Waypoint::Yellow,
             Waypoint::Orange,
         ] {
-            if let entries = self.get(waypoint)
-                && entries > 0
-            {
+            let entries = self.get(waypoint);
+            if entries > 0 {
                 distance += current.calc_distance(&waypoint, entries);
                 current = waypoint;
             }
@@ -104,24 +113,34 @@ impl Entries {
 impl From<&str> for Entries {
     fn from(value: &str) -> Self {
         let program = value.as_bytes();
+        let split = program.len() / 32 * 32;
+        let (head, tail) = program.split_at(split);
 
-        std::thread::scope(|s| {
-            let red = s.spawn(move || unsafe { count_entries(program, b'r') });
-            let orange = s.spawn(move || unsafe { count_entries(program, b'o') });
-            let yellow = s.spawn(move || unsafe { count_entries(program, b'y') });
-            let green = s.spawn(move || unsafe { count_entries(program, b'g') });
-            let blue = s.spawn(move || unsafe { count_entries(program, b'b') });
-            let violet = s.spawn(move || unsafe { count_entries(program, b'v') });
+        let mut counts = [0; 6];
+        if is_x86_feature_detected!("avx2") {
+            // SAFETY: AVX2 support was just verified at runtime.
+            counts = unsafe { count_chunks_avx2(head) };
+        } else {
+            count_scalar(head, &mut counts);
+        }
+        count_scalar(tail, &mut counts);
 
-            Self {
-                red: red.join().unwrap(),
-                orange: orange.join().unwrap(),
-                yellow: yellow.join().unwrap(),
-                green: green.join().unwrap(),
-                blue: blue.join().unwrap(),
-                violet: violet.join().unwrap(),
-            }
-        })
+        Entries::from(counts)
+    }
+}
+
+impl From<[i32; 6]> for Entries {
+    fn from(value: [i32; 6]) -> Self {
+        let [red, orange, yellow, green, blue, violet] = value;
+
+        Entries {
+            red,
+            orange,
+            yellow,
+            green,
+            blue,
+            violet,
+        }
     }
 }
 
@@ -133,7 +152,9 @@ mod tests {
     fn counts_match_naive_across_chunk_boundaries() {
         let letters = b"roygbv";
         for len in [0, 1, 31, 32, 33, 64, 100, 1003] {
-            let s: String = (0..len).map(|i| letters[(i * 7 + i / 5) % 6] as char).collect();
+            let s: String = (0..len)
+                .map(|i| letters[(i * 7 + i / 5) % 6] as char)
+                .collect();
             let e = Entries::from(s.as_str());
             let n = |c| s.bytes().filter(|&b| b == c).count() as i32;
             assert_eq!(
@@ -141,6 +162,31 @@ mod tests {
                 (n(b'r'), n(b'o'), n(b'y'), n(b'g'), n(b'b'), n(b'v')),
                 "len {len}"
             );
+        }
+    }
+
+    #[test]
+    fn max_distance_examples() {
+        for (program, expected) in [
+            ("rybryb", 32),
+            ("vrvbvg", 33),
+            ("groovyyoyo", 55),
+            ("roygbvroygbvroygbv", 103),
+        ] {
+            assert_eq!(Entries::from(program).max_distance(), expected, "{program}");
+        }
+    }
+
+    #[test]
+    fn scalar_matches_avx2() {
+        let s: String = (0..200).map(|i| COLORS[(i * 5 + i / 3) % 6] as char).collect();
+        let mut scalar = [0; 6];
+        count_scalar(s.as_bytes(), &mut scalar);
+        if is_x86_feature_detected!("avx2") {
+            let head = &s.as_bytes()[..192];
+            let mut simd = unsafe { count_chunks_avx2(head) };
+            count_scalar(&s.as_bytes()[192..], &mut simd);
+            assert_eq!(simd, scalar);
         }
     }
 }
