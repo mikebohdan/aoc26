@@ -177,13 +177,62 @@ def puzzle_markdown(page):
 
 # ---------------------------------------------------------------- calendar art
 
+class Cal(HTMLParser):
+    """Renders the calendar <pre> the way the site displays it: no animated
+    train sprites or scripts, and a star only where the day's CSS class shows it."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out = []
+        self.train = 0  # div nesting depth inside <div id="train">
+        self.script = 0
+        self.day = ()  # css classes of the enclosing day <a>
+        self.spans = []  # per open <span>: star kind it carries, or None
+
+    def handle_starttag(self, tag, attrs):
+        cls = (dict(attrs).get("class") or "").split()
+        if tag == "div":
+            if self.train or dict(attrs).get("id") == "train":
+                self.train += 1
+        elif tag == "script":
+            self.script += 1
+        elif tag == "a":
+            self.day = tuple(cls)
+        elif tag == "span":
+            kind = next((k for k in ("verycomplete", "complete") if f"calendar-mark-{k}" in cls), None)
+            self.spans.append(kind)
+
+    def handle_endtag(self, tag):
+        if tag == "div" and self.train:
+            self.train -= 1
+        elif tag == "script":
+            self.script = max(0, self.script - 1)
+        elif tag == "a":
+            self.day = ()
+        elif tag == "span" and self.spans:
+            self.spans.pop()
+
+    def handle_data(self, data):
+        if self.train or self.script:
+            return
+        kind = next((k for k in reversed(self.spans) if k), None)
+        if kind:
+            shown = {
+                "complete": "calendar-complete" in self.day or "calendar-verycomplete" in self.day,
+                "verycomplete": "calendar-verycomplete" in self.day,
+            }[kind]
+            data = data if shown else " " * len(data)
+        self.out.append(data)
+
+
 def calendar_art(page):
     m = re.search(r'<pre class="calendar[^"]*">(.*?)</pre>', page, re.S)
     if not m:
         die("calendar not found on the main page")
-    body = re.sub(r"<script\b.*?</script>", "", m.group(1), flags=re.S)
-    body = re.sub(r"<[^>]+>", "", body)
-    return "\n".join(l.rstrip() for l in html.unescape(body).rstrip().split("\n"))
+    cal = Cal()
+    cal.feed(m.group(1))
+    cal.close()
+    return "\n".join(l.rstrip() for l in "".join(cal.out).rstrip().split("\n"))
 
 
 def update_root_readme():
