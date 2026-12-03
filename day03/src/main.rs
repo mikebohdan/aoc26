@@ -2,6 +2,7 @@ use std::path::Path;
 use std::{env, fs};
 
 mod grid;
+mod tilt_grid;
 
 fn part1(input: &str) -> String {
   let mut grid = grid::Grid::default();
@@ -22,8 +23,21 @@ fn part1(input: &str) -> String {
 }
 
 fn part2(input: &str) -> String {
-  let _ = input;
-  todo!("day 3 part 2")
+  let mut grid = tilt_grid::TiltGrid::default();
+  let mut n = 0;
+
+  for (i, line) in input.lines().filter(|s| !s.is_empty()).enumerate() {
+    for (j, c) in line.bytes().enumerate() {
+      if b'#' != c {
+        continue;
+      }
+
+      n += grid.get_squares(i, j);
+      grid.insert(i, j);
+    }
+  }
+
+  n.to_string()
 }
 
 /// `cargo run -p day03 -- 1|2` prints only that part's answer;
