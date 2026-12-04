@@ -61,10 +61,7 @@ fn pattern(mut pattern: Vec<u8>, substr: &[u8]) -> Option<Vec<u8>> {
   Some(pattern)
 }
 
-fn part2(input: &str) -> String {
-  let _ = input;
-  todo!("day 4 part 2")
-}
+fn part2(input: &str) -> String { find_pattern_size(&input.lines().collect::<Vec<_>>().join("")).to_string() }
 
 /// `cargo run -p day04 -- 1|2` prints only that part's answer;
 /// without arguments both parts are printed.
@@ -86,9 +83,6 @@ fn main() {
 mod tests {
   use super::*;
 
-  /// The example barcode list from the puzzle text.
-  const EXAMPLE: &str = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???\n";
-
   #[test]
   fn example_find_pattern_size() {
     assert_eq!(find_pattern_size("rgbrgbrgbr"), 3);
@@ -109,12 +103,28 @@ mod tests {
 
   #[test]
   fn example_part1() {
+    const EXAMPLE: &str = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???\n";
     assert_eq!(part1(EXAMPLE), "16");
   }
 
   #[test]
-  #[ignore = "fill in the example and expected answer"]
   fn example_part2() {
-    assert_eq!(part2(EXAMPLE), "");
+    const EXAMPLE: &str = "\
+rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r
+";
+    assert_eq!(part2(EXAMPLE), "16");
   }
 }
