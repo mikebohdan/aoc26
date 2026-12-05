@@ -10,29 +10,57 @@ mod syn;
 
 fn part1(input: &str) -> String {
   let buttons = syn::parse(input).expect("Bad input.");
-  let reachable: HashSet<u64> = programs(&buttons, 3).iter().map(|p| eval(p)).collect();
+  let reachable: HashSet<u64> = programs(&buttons, 3).map(|p| eval(&p)).collect();
   reachable.iter().sum::<u64>().to_string()
 }
 
-/// Every sequence of at most `presses` buttons, including the empty one.
-fn programs(buttons: &[Cmd], presses: usize) -> Vec<Vec<Cmd>> {
-  let mut all = vec![Vec::new()];
-  let mut last = vec![Vec::new()];
+fn part2(input: &str) -> String {
+  let buttons = syn::parse(input).expect("Bad input.");
 
-  for _ in 0..presses {
-    last = last
-      .iter()
-      .flat_map(|p: &Vec<Cmd>| {
-        buttons.iter().map(move |&b| {
-          let mut next = p.clone();
-          next.push(b);
-          next
-        })
-      })
-      .collect();
-    all.extend(last.iter().cloned());
+  let start = State::new();
+  let mut seen = HashSet::from([start.get()]);
+  let mut frontier = vec![start];
+
+  while !frontier.is_empty() {
+    let mut next = Vec::new();
+    for state in &frontier {
+      for button in &buttons {
+        let mut pressed = state.clone();
+        pressed.eval(button);
+        if seen.insert(pressed.get()) {
+          next.push(pressed);
+        }
+      }
+    }
+    frontier = next;
   }
-  all
+
+  seen.iter().sum::<u64>().to_string()
+}
+
+fn programs(buttons: &[Cmd], presses: usize) -> impl Iterator<Item = Vec<Cmd>> + '_ {
+  let mut indices: Vec<usize> = Vec::new();
+  let mut done = false;
+
+  std::iter::from_fn(move || {
+    if done {
+      return None;
+    }
+
+    let program = indices.iter().map(|&i| buttons[i]).collect();
+
+    if let Some(i) = indices.iter().rposition(|&i| i + 1 < buttons.len()) {
+      indices[i] += 1;
+      indices[i + 1..].fill(0);
+    } else if indices.len() < presses && !buttons.is_empty() {
+      indices.resize(indices.len() + 1, 0);
+      indices.fill(0);
+    } else {
+      done = true;
+    }
+
+    Some(program)
+  })
 }
 
 fn eval(program: &[Cmd]) -> u64 {
@@ -41,11 +69,6 @@ fn eval(program: &[Cmd]) -> u64 {
     state.eval(cmd);
   }
   state.get()
-}
-
-fn part2(input: &str) -> String {
-  let _ = input;
-  todo!("day 5 part 2")
 }
 
 /// `cargo run -p day05 -- 1|2` prints only that part's answer;
@@ -77,8 +100,7 @@ mod tests {
   }
 
   #[test]
-  #[ignore = "part 2 not unlocked yet: fill in the example and expected answer"]
   fn example_part2() {
-    assert_eq!(part2(EXAMPLE), "");
+    assert_eq!(part2(EXAMPLE), "35332647");
   }
 }

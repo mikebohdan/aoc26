@@ -1,13 +1,12 @@
 use crate::syn::Cmd;
 
+#[derive(Clone)]
 pub struct State {
   display: Vec<u64>,
 }
 
 impl State {
-  pub fn new() -> Self {
-    Self { display: vec![0] }
-  }
+  pub fn new() -> Self { Self { display: vec![0] } }
 
   pub fn eval(&mut self, cmd: &Cmd) {
     match cmd {
@@ -33,36 +32,44 @@ impl State {
     }
   }
 
-  pub fn get(&self) -> u64 {
-    self.display.iter().fold(0, |r, &d| r * 10 + d)
-  }
+  pub fn get(&self) -> u64 { self.display.iter().fold(0, |r, &d| r * 10 + d) }
 
   fn put(&mut self, mut d: u64) {
+    if d > 9999 {
+      return;
+    }
+
     if self.is_zero() {
       self.display.clear();
     }
 
-    let start = self.display.len();
+    let mut new = Vec::with_capacity(4);
+
     loop {
-      self.display.push(d % 10);
+      new.push(d % 10);
       d /= 10;
 
       if d == 0 {
         break;
       }
     }
-    self.display[start..].reverse();
+    if new.len() + self.display.len() > 4 {
+      return;
+    }
+    new.reverse();
+    self.display.append(&mut new);
   }
 
   fn replace(&mut self, d: u64) {
-    self.display = Vec::new();
+    if d > 9999 {
+      return;
+    }
+    self.display.clear();
     self.put(d);
   }
 
   #[inline]
-  fn is_zero(&self) -> bool {
-    self.display == vec![0]
-  }
+  fn is_zero(&self) -> bool { self.display == vec![0] }
 }
 
 fn to_oct(mut n: u64) -> u64 {
@@ -91,5 +98,23 @@ mod tests {
       state.eval(&cmd);
     }
     assert_eq!(state.get(), 8);
+  }
+
+  #[test]
+  fn test_overflow() {
+    let mut state = State::new();
+    state.put(4096);
+    state.eval(&Cmd::Mul(2));
+    assert_eq!(state.get(), 8192);
+    state.eval(&Cmd::Mul(2));
+    assert_eq!(state.get(), 8192);
+
+    for i in 0..9 {
+      state.eval(&Cmd::Put(i));
+      assert_eq!(state.get(), 8192);
+    }
+
+    state.eval(&Cmd::Oct);
+    assert_eq!(state.get(), 8192);
   }
 }
