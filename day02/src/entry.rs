@@ -1,13 +1,14 @@
 use std::arch::x86_64::{__m256i, _mm256_cmpeq_epi8, _mm256_loadu_si256, _mm256_movemask_epi8, _mm256_set1_epi8};
 use std::ops::Sub;
 
-const COLORS: [u8; 6] = [b'r', b'o', b'y', b'g', b'b', b'v'];
+const COLORS: [u8; 6] = *b"roygbv";
 
 /// Counts each color in whole 32-byte chunks of `program` (any tail is
 /// ignored).
 ///
 /// # Safety
 /// The CPU must support AVX2.
+#[allow(clippy::chunks_exact_to_as_chunks)]
 #[target_feature(enable = "avx2")]
 unsafe fn count_chunks_avx2(program: &[u8]) -> [i32; 6] {
   let targets: [__m256i; 6] = COLORS.map(|c| _mm256_set1_epi8(c as i8));

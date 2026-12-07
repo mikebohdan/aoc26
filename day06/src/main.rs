@@ -16,6 +16,7 @@ impl<'a> PartialEq for NodeLongestPath<'a> {
 
 impl<'a> Eq for NodeLongestPath<'a> {}
 
+#[allow(clippy::non_canonical_partial_ord_impl)]
 impl<'a> PartialOrd for NodeLongestPath<'a> {
   fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> { self.1.partial_cmp(&other.1) }
 }
