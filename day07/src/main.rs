@@ -5,6 +5,7 @@ use crate::coordinates::Coordinates;
 use crate::stack_machine::StackMachine;
 
 mod coordinates;
+mod equations;
 mod stack_machine;
 
 fn part1(input: &str) -> String {
@@ -13,15 +14,21 @@ fn part1(input: &str) -> String {
     .map(Coordinates::parse)
     .collect::<Option<_>>()
     .expect("Bad input.");
-  let stack_machine = StackMachine::new(coordinates);
+  let mut stack_machine = StackMachine::new(coordinates);
   let (x, y) = stack_machine.coord("SHOVEL").expect("Location cannot be found.");
 
   format!("{x},{y}")
 }
 
 fn part2(input: &str) -> String {
-  let _ = input;
-  todo!("day 7 part 2")
+  let coordinates: Vec<_> = input
+    .lines()
+    .map(Coordinates::parse)
+    .collect::<Option<_>>()
+    .expect("Bad input.");
+  let (x, y) = equations::solve(&coordinates, "X").expect("Location cannot be found.");
+
+  format!("{x},{y}")
 }
 
 /// `cargo run -p day07 -- 1|2` prints only that part's answer;
@@ -59,9 +66,11 @@ D is between E and B";
     assert_eq!(part1(EXAMPLE), "10185,13797");
   }
 
+  /// The puzzle gives no example for part 2. Here `X` and `A` form a cycle,
+  /// and `B`, which has no line of its own, is only known through `C`.
   #[test]
-  #[ignore = "fill in the example and expected answer"]
   fn example_part2() {
-    assert_eq!(part2(EXAMPLE), "");
+    let input = "X is +2,+2 from A\nA is between X and B\nC is +1,+1 from B\nC is at 2,4";
+    assert_eq!(part2(input), "5,7");
   }
 }

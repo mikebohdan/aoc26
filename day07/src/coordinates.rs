@@ -16,11 +16,7 @@ impl<'a> Coordinates<'a> {
   }
 }
 
-impl<'a> From<Coordinates<'a>> for (&'a str, Position<'a>) {
-  fn from(value: Coordinates<'a>) -> Self { (value.name, value.position) }
-}
-
-#[derive(PartialEq, PartialOrd, Ord, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, PartialOrd, Ord, Eq, Debug)]
 pub enum Position<'a> {
   Exact(i64, i64),
   Relative(i64, i64, &'a str),
