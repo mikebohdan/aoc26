@@ -16,8 +16,9 @@ fn part1(input: &str) -> String {
 }
 
 fn part2(input: &str) -> String {
-  let _ = input;
-  todo!("day 9 part 2")
+  let mut board = Mainboard::from_str(input).expect("Bad input.");
+  assert!(board.close_loop(), "no single loop repairs this board");
+  board.print_cost().to_string()
 }
 
 /// `cargo run -p day09 -- 1|2` prints only that part's answer;
@@ -56,6 +57,19 @@ L...#...-.
 ..........
 ";
 
+  const LARGE_DEDUCED: &str = "\
+F7F-.....7
+|||F..|L..
+..||FJL-..
+...LJF-..J
+L..7#L..-7
+F..JF-.F7|
+|F7#L..|||
+|||F...JLJ
+||||..---7
+LJLJL----J
+";
+
   fn solved(input: &str) -> String {
     let mut board = Mainboard::from_str(input).unwrap();
     board.reconstruct();
@@ -84,11 +98,36 @@ L...#...-.
 
   #[test]
   fn large_reconstruction() {
-    assert_eq!(
-      solved(LARGE),
-      "F7F-.....7\n|||F..|L..\n..||FJL-..\n...LJF-..J\nL..7#L..-7\nF..JF-.F7|\n|F7#L..|||\n|||F...JLJ\n||||..---7\\
-       nLJLJL----J\n"
-    );
+    assert_eq!(solved(LARGE), LARGE_DEDUCED);
+  }
+
+  #[test]
+  fn example_part2() {
+    assert_eq!(part2(EXAMPLE), "662985");
+  }
+
+  #[test]
+  fn large_part2() {
+    assert_eq!(part2(LARGE), "2663193");
+  }
+
+  #[test]
+  fn example_loop() {
+    let mut board = Mainboard::from_str(EXAMPLE).unwrap();
+    assert!(board.close_loop());
+    assert_eq!(board.to_string(), "F-7#F7\nL7|FJ|\nFJLJFJ\nL7F7L7\nFJ|L7|\nL-J#LJ\n");
+  }
+
+  #[test]
+  fn loop_from_nothing() {
+    let mut board = Mainboard::from_str("..\n..").unwrap();
+    assert!(board.close_loop());
+    assert_eq!(board.to_string(), "F7\nLJ\n");
+  }
+
+  #[test]
+  fn impossible_loop() {
+    assert!(!Mainboard::from_str("...").unwrap().close_loop());
   }
 
   #[test]

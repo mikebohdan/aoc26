@@ -15,8 +15,8 @@ const HORIZONTAL_MASK: u8 = gen_mask(Disable, Disable, Enable, Enable);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
   Available = 0b00,
-  Disable = 0b10,
-  Enable = 0b01,
+  Disable   = 0b10,
+  Enable    = 0b01,
 }
 
 impl State {
@@ -27,6 +27,28 @@ impl State {
       0b01 => Self::Enable,
       0b10 => Self::Disable,
       _ => unreachable!(),
+    }
+  }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Dir {
+  Up,
+  Down,
+  Left,
+  Right,
+}
+
+impl Dir {
+  pub const ALL: [Dir; 4] = [Dir::Up, Dir::Down, Dir::Left, Dir::Right];
+
+  #[inline]
+  pub const fn opposite(self) -> Self {
+    match self {
+      Dir::Up => Dir::Down,
+      Dir::Down => Dir::Up,
+      Dir::Left => Dir::Right,
+      Dir::Right => Dir::Left,
     }
   }
 }
@@ -77,6 +99,25 @@ impl Junction {
     )
   }
 
+  pub fn from_dirs(a: Dir, b: Dir) -> Self {
+    debug_assert_ne!(a, b);
+    let state = |d| if d == a || d == b { Enable } else { Disable };
+    Self {
+      inner: gen_mask(state(Dir::Up), state(Dir::Down), state(Dir::Left), state(Dir::Right)),
+    }
+  }
+
+  #[inline]
+  pub fn connects(self, dir: Dir) -> bool {
+    let state = match dir {
+      Dir::Up => above::get(self.inner),
+      Dir::Down => below::get(self.inner),
+      Dir::Left => left::get(self.inner),
+      Dir::Right => right::get(self.inner),
+    };
+    state == Enable
+  }
+
   pub fn to_char(self) -> char {
     match self.inner {
       OBSTRUCTION_MASK => '#',
@@ -91,9 +132,10 @@ impl Junction {
   }
 
   #[inline]
-  pub fn is_damaged(&self) -> bool {
-    self.inner == DAMAGED_MASK
-  }
+  pub fn is_obstruction(&self) -> bool { self.inner == OBSTRUCTION_MASK }
+
+  #[inline]
+  pub fn is_damaged(&self) -> bool { self.inner == DAMAGED_MASK }
 }
 
 impl Default for Junction {
