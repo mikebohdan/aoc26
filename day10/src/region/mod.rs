@@ -1,6 +1,10 @@
+use std::collections::HashMap;
+
 use crate::region::map::Map;
 
 mod map;
+
+const DIRECTIONS: [(isize, isize); 4] = [(-1, 0), (0, -1), (0, 1), (1, 0)];
 
 #[derive(Default)]
 pub struct Region {
@@ -28,7 +32,7 @@ impl Region {
     Some(Self { maps })
   }
 
-  pub fn calc_total_instruction_len(&mut self) -> u64 { self.maps.iter_mut().map(Map::optimal_path).sum() }
+  pub fn calc_total_instruction_len(&mut self) -> u64 { self.maps.iter().map(Map::optimal_path).sum() }
 
   fn trim_borders<'i, I>(input: I) -> Option<Vec<&'i [u8]>>
   where
@@ -58,6 +62,72 @@ impl Region {
     }
 
     Some((0..width).map(|x| rows.iter().map(|row| row[x]).collect()).collect())
+  }
+
+  pub fn optimal_path_broadcast(&self) -> u64 {
+    let dists = self.maps.iter().map(Map::distances).collect::<Vec<_>>();
+    let pos = self.maps.iter().map(|m| m.as_linear_pos(m.start)).collect::<Vec<_>>();
+    let mut bound = Self::estimate(&dists, &pos);
+
+    loop {
+      match self.search(&dists, &pos, 0, bound, &mut HashMap::new()) {
+        Ok(steps) => return steps,
+        Err(next) if next != u64::MAX => bound = next,
+        Err(_) => panic!("Shelters are unreachable."),
+      }
+    }
+  }
+
+  fn search(
+    &self,
+    dists: &[Vec<u64>],
+    pos: &[usize],
+    steps: u64,
+    bound: u64,
+    seen: &mut HashMap<Vec<usize>, u64>,
+  ) -> Result<u64, u64> {
+    let estimate = Self::estimate(dists, pos);
+    let cost = steps.saturating_add(estimate);
+
+    if cost > bound {
+      return Err(cost);
+    }
+
+    if estimate == 0 {
+      return Ok(steps);
+    }
+
+    if seen.get(pos).is_some_and(|&best| best <= steps) {
+      return Err(u64::MAX);
+    }
+
+    seen.insert(pos.to_vec(), steps);
+
+    let mut next_bound = u64::MAX;
+
+    for dir in DIRECTIONS {
+      let next = pos
+        .iter()
+        .zip(&self.maps)
+        .map(|(&p, m)| m.step(p, dir))
+        .collect::<Vec<_>>();
+
+      if next == pos {
+        continue;
+      }
+
+      match self.search(dists, &next, steps + 1, bound, seen) {
+        Ok(found) => return Ok(found),
+        Err(cost) => next_bound = next_bound.min(cost),
+      }
+    }
+
+    Err(next_bound)
+  }
+
+  #[inline]
+  fn estimate(dists: &[Vec<u64>], pos: &[usize]) -> u64 {
+    pos.iter().zip(dists).map(|(&p, d)| d[p]).max().unwrap_or(0)
   }
 }
 

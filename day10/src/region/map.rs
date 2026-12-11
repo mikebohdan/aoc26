@@ -2,57 +2,43 @@ use std::collections::VecDeque;
 
 use crate::bitset::{self, Bitset};
 
+pub type Pos = (usize, usize);
+
 #[derive(Default)]
 pub struct Map {
-  inner:  Vec<u64>,
-  row:    usize,
-  start:  usize,
-  finish: usize,
+  inner:            Vec<Vec<u8>>,
+  row:              usize,
+  pub(super) start: Pos,
 }
 
 impl Map {
   pub fn parse(input: Vec<Vec<u8>>) -> Option<Self> {
-    let col = input.len();
     let row = input.first()?.len();
 
     if row == 0 {
       return None;
     }
 
-    let mut inner = vec![0; col * row];
-    let mut start = 0;
-    let mut finish = 0;
-
-    #[allow(clippy::needless_range_loop)]
-    for i in 0..col {
-      for j in 0..row {
-        let pos = i * row + j;
-
-        inner[pos] = match input[i][j] {
-          b'@' => {
-            start = pos;
-            u64::MAX
-          }
-          b'S' => {
-            finish = pos;
-            u64::MAX
-          }
-          b'.' => u64::MAX,
-          _ => 0,
-        };
-      }
-    }
+    let start = input
+      .iter()
+      .enumerate()
+      .find_map(|(i, row)| row.iter().position(|&v| v == b'@').map(|j| (i, j)))?;
 
     Some(Self {
-      inner,
+      inner: input,
       start,
-      finish,
       row,
     })
   }
 
   #[inline]
-  pub fn optimal_path(&mut self) -> u64 {
+  pub(super) fn is_crystal(&self, (i, j): Pos) -> bool { self.inner[i][j] == b'#' }
+
+  #[inline]
+  pub(super) fn is_shelter(&self, (i, j): Pos) -> bool { self.inner[i][j] == b'S' }
+
+  #[inline]
+  pub fn optimal_path(&self) -> u64 {
     let steps = match bitset::calc_size(self.inner.len()) {
       0..=1 => self.calc_path::<1>(),
       2..=4 => self.calc_path::<4>(),
@@ -70,15 +56,15 @@ impl Map {
     let mut seen = Bitset::<N>::new();
     let mut q = VecDeque::from([(self.start, 0)]);
 
-    seen.insert(self.start);
+    seen.insert(self.as_linear_pos(self.start));
 
     while let Some((pos, steps)) = q.pop_front() {
-      if pos == self.finish {
+      if self.is_shelter(pos) {
         return Some(steps);
       }
 
       for next in self.get_next(pos) {
-        if self.inner[next] != 0 && seen.insert(next) {
+        if !self.is_crystal(next) && seen.insert(self.as_linear_pos(next)) {
           q.push_back((next, steps + 1));
         }
       }
@@ -87,19 +73,64 @@ impl Map {
     None
   }
 
+  pub(super) fn distances(&self) -> Vec<u64> {
+    let mut dist = vec![u64::MAX; self.len()];
+    let mut q = VecDeque::new();
+
+    for (i, line) in self.inner.iter().enumerate() {
+      for j in (0..line.len()).filter(|&j| line[j] == b'S') {
+        let pos = self.as_linear_pos((i, j));
+
+        dist[pos] = 0;
+        q.push_back(pos);
+      }
+    }
+
+    while let Some(pos) = q.pop_front() {
+      for next in self.get_next(self.to_pos(pos)).filter(|&next| !self.is_crystal(next)) {
+        let next = self.as_linear_pos(next);
+
+        if dist[next] == u64::MAX {
+          dist[next] = dist[pos] + 1;
+          q.push_back(next);
+        }
+      }
+    }
+
+    dist
+  }
+
   #[inline]
-  fn get_next(&self, pos: usize) -> impl Iterator<Item = usize> {
+  pub fn len(&self) -> usize { self.row * self.inner.len() }
+
+  #[inline]
+  pub(super) fn get_next(&self, (i, j): Pos) -> impl Iterator<Item = Pos> {
+    let h = self.inner.len();
     let w = self.row;
-    let n = self.inner.len();
-    let x = pos % w;
 
     [
-      (pos >= w).then(|| pos - w),    // Above
-      (x > 0).then(|| pos - 1),       // Left
-      (x + 1 < w).then(|| pos + 1),   // Right
-      (pos + w < n).then(|| pos + w), // Below
+      (i > 0).then(|| (i - 1, j)),     // Above
+      (j > 0).then(|| (i, j - 1)),     // Left
+      (j + 1 < w).then(|| (i, j + 1)), // Right
+      (i + 1 < h).then(|| (i + 1, j)), // Below
     ]
     .into_iter()
     .flatten()
   }
+
+  #[inline]
+  pub(super) fn step(&self, pos: usize, (di, dj): (isize, isize)) -> usize {
+    let (i, j) = self.to_pos(pos);
+
+    i.checked_add_signed(di)
+      .zip(j.checked_add_signed(dj))
+      .filter(|&(ni, nj)| ni < self.inner.len() && nj < self.row && !self.is_crystal((ni, nj)))
+      .map_or(pos, |next| self.as_linear_pos(next))
+  }
+
+  #[inline]
+  pub(super) fn to_pos(&self, pos: usize) -> Pos { (pos / self.row, pos % self.row) }
+
+  #[inline]
+  pub(super) fn as_linear_pos(&self, (i, j): Pos) -> usize { self.row * i + j }
 }

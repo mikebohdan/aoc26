@@ -17,8 +17,13 @@ fn part1(input: &str) -> String {
 }
 
 fn part2(input: &str) -> String {
-  let _ = input;
-  todo!("day 10 part 2")
+  input
+    .trim()
+    .split("\n\n")
+    .map(|region| Region::parse(region.lines()).map(|region| region.optimal_path_broadcast()))
+    .product::<Option<u64>>()
+    .expect("invalid input")
+    .to_string()
 }
 
 /// `cargo run -p day10 -- 1|2` prints only that part's answer;
@@ -75,8 +80,7 @@ mod tests {
   }
 
   #[test]
-  #[ignore = "fill in the example and expected answer"]
   fn example_part2() {
-    assert_eq!(part2(EXAMPLE), "");
+    assert_eq!(part2(EXAMPLE), "11424");
   }
 }
