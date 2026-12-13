@@ -10,30 +10,26 @@ pub enum Side {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Node {
-  pub west_east: u64,
-  pub west_north: u64,
-  pub north_east: u64,
-  pub south_east: u64,
-  pub west_south: u64,
+  pub west_east:   u64,
+  pub west_north:  u64,
+  pub north_east:  u64,
+  pub south_east:  u64,
+  pub west_south:  u64,
   pub north_south: u64,
 }
 
 impl Node {
-  pub fn new_space() -> Self {
-    Self::uniform(1)
-  }
+  pub fn new_space() -> Self { Self::uniform(1) }
 
-  pub fn new_wall() -> Self {
-    Self::uniform(BLOCKED)
-  }
+  pub fn new_wall() -> Self { Self::uniform(BLOCKED) }
 
   fn uniform(length: u64) -> Self {
     Self {
-      west_east: length,
-      west_north: length,
-      north_east: length,
-      south_east: length,
-      west_south: length,
+      west_east:   length,
+      west_north:  length,
+      north_east:  length,
+      south_east:  length,
+      west_south:  length,
       north_south: length,
     }
   }
@@ -55,9 +51,7 @@ impl Node {
 mod tests {
   use super::*;
 
-  fn lengths(node: Node) -> [u64; 6] {
-    node.passes().map(|(_, _, length)| length)
-  }
+  fn lengths(node: Node) -> [u64; 6] { node.passes().map(|(_, _, length)| length) }
 
   #[test]
   fn space_costs_one_in_every_direction() {

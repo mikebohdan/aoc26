@@ -126,9 +126,7 @@ impl Region {
   }
 
   #[inline]
-  fn estimate(dists: &[Vec<u64>], pos: &[usize]) -> u64 {
-    pos.iter().zip(dists).map(|(&p, d)| d[p]).max().unwrap_or(0)
-  }
+  fn estimate(dists: &[Vec<u64>], pos: &[usize]) -> u64 { pos.iter().zip(dists).map(|(&p, d)| d[p]).max().unwrap_or(0) }
 }
 
 #[cfg(test)]

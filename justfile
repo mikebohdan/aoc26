@@ -6,7 +6,7 @@ aoc := "python3 scripts/aoc.py"
 default:
     @just --list
 
-# create crate dayNN, fetch its input and puzzle text into its README
+# create crate dayNN and fetch its input and puzzle text
 init day:
     {{aoc}} init {{day}}
 
@@ -14,9 +14,9 @@ init day:
 input day:
     {{aoc}} input {{day}}
 
-# (re)download the full puzzle text into the day's README
-readme day:
-    {{aoc}} readme {{day}}
+# (re)download the puzzle text into dayNN/puzzle.md (gitignored)
+puzzle day:
+    {{aoc}} puzzle {{day}}
 
 # run a day (release); optional part: `just run 1 2`
 run day *part:
@@ -26,10 +26,10 @@ run day *part:
 test day:
     {{aoc}} test {{day}}
 
-# submit a part's answer (computed by the crate unless given); on success refreshes the day README and the root README art
+# submit a part's answer (computed by the crate unless given); on success refreshes puzzle.md and calendar.md
 submit day part answer="":
     {{aoc}} submit {{day}} {{part}} {{answer}}
 
-# refresh the calendar ASCII art in the root README
+# download your calendar ASCII art into calendar.md (gitignored)
 art:
     {{aoc}} art

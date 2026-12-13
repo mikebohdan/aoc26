@@ -2,7 +2,9 @@ mod map;
 mod node;
 mod zoom;
 
-use std::{collections::HashMap, env, fs, path::Path};
+use std::collections::HashMap;
+use std::path::Path;
+use std::{env, fs};
 
 use map::Map;
 use zoom::Zoom;

@@ -16,7 +16,8 @@ YEAR = 2026
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "https://adventofcode.com"
 BASE = f"{HOST}/{YEAR}"
-ART_START, ART_END = "<!-- aoc-art:start -->", "<!-- aoc-art:end -->"
+# Puzzle text and calendar art belong to Advent of Code, so they are only ever
+# written to gitignored files: dayNN/puzzle.md and calendar.md.
 
 
 def die(msg):
@@ -235,16 +236,10 @@ def calendar_art(page):
     return "\n".join(l.rstrip() for l in "".join(cal.out).rstrip().split("\n"))
 
 
-def update_root_readme():
+def fetch_art():
     art = calendar_art(http(BASE))
-    path = ROOT / "README.md"
-    text = path.read_text()
-    if ART_START not in text or ART_END not in text:
-        die(f"{ART_START} / {ART_END} markers missing from README.md")
-    head, rest = text.split(ART_START, 1)
-    tail = rest.split(ART_END, 1)[1]
-    path.write_text(f"{head}{ART_START}\n```text\n{art}\n```\n{ART_END}{tail}")
-    print("root README calendar updated")
+    (ROOT / "calendar.md").write_text(f"```text\n{art}\n```\n")
+    print("calendar.md written")
 
 
 # ---------------------------------------------------------------- days
@@ -331,9 +326,9 @@ def fetch_input(d):
     print(f"{crate(d)}/input.txt written")
 
 
-def fetch_readme(d):
-    (crate_dir(d) / "README.md").write_text(puzzle_markdown(http(f"{BASE}/day/{d}")))
-    print(f"{crate(d)}/README.md written")
+def fetch_puzzle(d):
+    (crate_dir(d) / "puzzle.md").write_text(puzzle_markdown(http(f"{BASE}/day/{d}")))
+    print(f"{crate(d)}/puzzle.md written")
 
 
 def cmd_init(d):
@@ -343,8 +338,9 @@ def cmd_init(d):
     (p / "src").mkdir(parents=True)
     (p / "Cargo.toml").write_text(CARGO_TOML.format(name=crate(d)))
     (p / "src" / "main.rs").write_text(MAIN_RS.format(day=d, name=crate(d)))
+    (p / "README.md").write_text(f"# Day {d}\n\n[Puzzle]({BASE}/day/{d})\n")
     print(f"created {crate(d)}")
-    for fn in (fetch_readme, fetch_input):
+    for fn in (fetch_puzzle, fetch_input):
         try:
             fn(d)
         except SystemExit as e:
@@ -374,8 +370,8 @@ def cmd_submit(d, part, answer):
     msg = to_markdown(m.group(1)).strip() if m else "(unrecognised response)"
     print(msg)
     if "That's the right answer" in msg:
-        fetch_readme(d)
-        update_root_readme()
+        fetch_puzzle(d)
+        fetch_art()
     else:
         sys.exit(1)
 
@@ -383,10 +379,10 @@ def cmd_submit(d, part, answer):
 def main():
     a = sys.argv[1:]
     if not a:
-        die("usage: aoc.py init|input|readme|run|test|submit|art ...")
+        die("usage: aoc.py init|input|puzzle|run|test|submit|art ...")
     cmd, args = a[0], a[1:]
     if cmd == "art":
-        update_root_readme()
+        fetch_art()
         return
     if not args:
         die(f"{cmd}: day required")
@@ -395,8 +391,8 @@ def main():
         cmd_init(d)
     elif cmd == "input":
         fetch_input(d)
-    elif cmd == "readme":
-        fetch_readme(d)
+    elif cmd == "puzzle":
+        fetch_puzzle(d)
     elif cmd == "run":
         sys.exit(run_day(d, args[1] if len(args) > 1 else "").returncode)
     elif cmd == "test":

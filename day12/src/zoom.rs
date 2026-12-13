@@ -1,9 +1,7 @@
 use std::collections::HashMap;
 
-use crate::{
-  map::Map,
-  node::{BLOCKED, Node},
-};
+use crate::map::Map;
+use crate::node::{BLOCKED, Node};
 
 #[derive(Debug)]
 pub struct Zoom {
@@ -18,9 +16,7 @@ impl Zoom {
     }
   }
 
-  pub fn zoom(&mut self, templates: &HashMap<char, Map>) {
-    self.nodes = wrap_all(templates, &self.nodes);
-  }
+  pub fn zoom(&mut self, templates: &HashMap<char, Map>) { self.nodes = wrap_all(templates, &self.nodes); }
 
   pub fn result(&self) -> Option<u64> {
     let cells = self.nodes[&'T'].west_east;

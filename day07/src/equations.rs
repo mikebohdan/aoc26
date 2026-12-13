@@ -105,7 +105,10 @@ mod test {
   #[test]
   fn solves_cycle() {
     // X = A + 2 and A = (X + B) / 2, so X = B + 4.
-    assert_eq!(run("X is +2,+2 from A\nA is between X and B\nB is at 1,3", "X"), Some((5, 7)));
+    assert_eq!(
+      run("X is +2,+2 from A\nA is between X and B\nB is at 1,3", "X"),
+      Some((5, 7))
+    );
   }
 
   #[test]
@@ -121,5 +124,7 @@ mod test {
   }
 
   #[test]
-  fn contradiction() { assert_eq!(run("X is at 1,1\nX is at 2,2", "X"), None); }
+  fn contradiction() {
+    assert_eq!(run("X is at 1,1\nX is at 2,2", "X"), None);
+  }
 }

@@ -1,9 +1,7 @@
 use std::path::Path;
 use std::{env, fs};
 
-use crate::password::Input;
-
-mod password;
+use day08::password::{self, Input};
 
 fn part1(input: &str) -> String { password::extract(&Input::from(input)) }
 

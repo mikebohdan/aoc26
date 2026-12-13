@@ -1,5 +1,7 @@
 /target
 .env
 input.txt
+puzzle.md
+calendar.md
 .remember/
 __pycache__/

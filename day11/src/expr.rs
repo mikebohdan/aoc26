@@ -21,7 +21,11 @@ pub struct Reval {
 }
 
 impl Reval {
-  pub fn new(init_acc: i64) -> Self { Self { acc: vec![(init_acc, init_acc)] } }
+  pub fn new(init_acc: i64) -> Self {
+    Self {
+      acc: vec![(init_acc, init_acc)],
+    }
+  }
 
   /// The initial accumulator values leading to the final one, as sorted and
   /// disjoint inclusive ranges.
@@ -255,13 +259,17 @@ mod test {
       for len in 0..=targets.len() {
         let targets = &targets[..len];
         let ranges: Vec<(i64, i64)> = targets.iter().map(|&n| (n, n)).collect();
-        let expected: Vec<i64> =
-          (-100..100).filter(|&acc| targets.contains(&expr.eval(&Eval::new(acc)).unwrap_or(acc))).collect();
+        let expected: Vec<i64> = (-100..100)
+          .filter(|&acc| targets.contains(&expr.eval(&Eval::new(acc)).unwrap_or(acc)))
+          .collect();
 
         let result = expr.reval(&ranges);
 
         // ranges come out sorted, neither overlapping nor touching
-        assert!(result.windows(2).all(|w| w[0].1 + 1 < w[1].0), "{expr:?} {targets:?} {result:?}");
+        assert!(
+          result.windows(2).all(|w| w[0].1 + 1 < w[1].0),
+          "{expr:?} {targets:?} {result:?}"
+        );
         let actual: Vec<i64> = result.iter().flat_map(|&(lo, hi)| lo..=hi).collect();
         assert_eq!(actual, expected, "{expr:?} {targets:?}");
       }
